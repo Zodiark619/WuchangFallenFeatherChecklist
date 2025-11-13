@@ -1,6 +1,6 @@
 Wuchang Fallen Feather Checklist Manager (ASP.NET MVC)
 
-A simple web application built with ASP.NET Core MVC and Entity Framework Core that allows users to manage items, categories, and crafting recipes — inspired by Wuchang Fallen Feather. Dataset gathered from https://www.neoseeker.com/wuchang-fallen-feathers/Mercury_Workshop.
+A simple web application built with ASP.NET Core MVC and Entity Framework Core that allows users to manage checklists on gameplay walkthrough separated by chapters or categories — inspired by Wuchang Fallen Feather. Dataset gathered from https://www.neoseeker.com/wuchang-fallen-feathers/Mercury_Workshop.
 
 Features
 
