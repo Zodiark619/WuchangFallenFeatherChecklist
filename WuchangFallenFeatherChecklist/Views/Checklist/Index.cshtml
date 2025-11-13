@@ -1,0 +1,332 @@
+﻿@using Microsoft.AspNetCore.Identity
+
+@inject SignInManager<IdentityUser> SignInManager
+@{
+    ViewData["Title"] = "Checklist";
+}
+
+
+<div class="modal fade" id="checklistModal" tabindex="-1" aria-labelledby="checklistModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="checklistModalLabel">Add / Edit Checklist</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <input type="hidden" id="checklistId" value="0" />
+                <div class="mb-3">
+                    <label>Description:</label>
+                    <textarea type="text" id="description" class="form-control"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label>Chapter:</label>
+                    <select id="chapterId" asp-items="ViewBag.Chapters" class="form-select"></select>
+                </div>
+                <div class="mb-3">
+                    <label>Category:</label>
+                    <select id="categoryId" asp-items="ViewBag.Categories" class="form-select"></select>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button id="saveBtn" type="button" class="btn btn-primary">Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+ @if (SignInManager.IsSignedIn(User))
+    {
+<button type="button" id="showChecklistBtn" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#checklistModal">
+    + Add Checklist Item
+</button>
+    }
+<button class="btn btn-secondary" id="clearFilterBtn">Show All</button>
+
+<div class="accordion" id="accordionExample">
+    <div class="accordion-item">
+        <h2 class="accordion-header">
+            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
+                Chapters
+            </button>
+        </h2>
+        <div id="collapseOne" class="accordion-collapse collapse show" data-bs-parent="#accordionExample">
+            <div class="accordion-body">
+
+                <button class="btn btn-outline-primary filterBtn " data-filter="chapter" data-value="chapter 1.1">Chapter 1.1</button>
+                <button class="btn btn-outline-primary filterBtn " data-filter="chapter" data-value="chapter 1.2">Chapter 1.2</button>
+                <button class="btn btn-outline-primary filterBtn " data-filter="chapter" data-value="chapter 1.3">Chapter 1.3</button>
+
+            </div>
+        </div>
+    </div>
+    <div class="accordion-item">
+        <h2 class="accordion-header">
+            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo" aria-expanded="false" aria-controls="collapseTwo">
+                Categories
+            </button>
+        </h2>
+        <div id="collapseTwo" class="accordion-collapse collapse" data-bs-parent="#accordionExample">
+            <div class="accordion-body">
+                <button class="btn btn-outline-primary filterBtn " data-filter="category" data-value="weapon">Weapon</button>
+                <button class="btn btn-outline-primary filterBtn " data-filter="category" data-value="boss battle">Boss Battle</button>
+                <button class="btn btn-outline-primary filterBtn " data-filter="category" data-value="armor">Armor</button>
+                <button class="btn btn-outline-primary filterBtn " data-filter="category" data-value="accessory">Accessory</button>
+                <button class="btn btn-outline-primary filterBtn " data-filter="category" data-value="quest">Quest</button>
+                <button class="btn btn-outline-primary filterBtn " data-filter="category" data-value="spell">Spell</button>
+                <button class="btn btn-outline-primary filterBtn " data-filter="category" data-value="save point">Save Point</button>
+                <button class="btn btn-outline-primary filterBtn " data-filter="category" data-value="auxiliary">Auxiliary</button>
+
+
+            </div>
+        </div>
+    </div>
+    
+</div>
+
+<table id="checklistTable" class="table table-striped datatable">
+    <thead>
+        <tr>
+            @* <th>ID</th> *@
+            <th>Description</th>
+            <th>Chapter</th>
+            <th>Category</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+@section Scripts {
+    <script>
+         var isSignedIn = @SignInManager.IsSignedIn(User).ToString().ToLower();
+        $(document).ready(function () {
+         let table ;
+         loadChecklist();
+
+                 $(document).on('click', '.filterBtn', function () {
+                         $('.filterBtn').removeClass('btn-warning'); // remove highlight from others
+        $(this).addClass('btn-warning');
+              let filter = $(this).data('filter'); // 'chapter' or 'category'
+        let value = $(this).data('value');
+
+            $.get(`/api/checklistapi/filter?filter=${encodeURIComponent(filter)}&value=${encodeURIComponent(value)}`, function(data) {
+            renderTable(data);
+        });
+        });
+
+        $('#showChecklistBtn').click(function () {
+                         $('.filterBtn').removeClass('btn-warning'); // remove highlight from others
+        });
+
+                    $('#clearFilterBtn').click(function () {
+                         $('.filterBtn').removeClass('btn-warning'); // remove highlight from others
+
+            loadChecklist(); // full data again
+        });
+
+
+
+
+        $(document).on('click', '.deleteBtn', function () {
+            let id = $(this).data('id');
+            if (confirm('Are you sure you want to delete this item?')) {
+                $.ajax({
+                    url: '/api/checklistapi/' + id,
+                    type: 'DELETE',
+                    success: function () {
+                        toastr.success('Item deleted successfully.');
+                        loadChecklist();
+                    },
+                    error: function (xhr) {
+                        handleAjaxError(xhr);
+                    }
+                });
+            }
+        });
+                  function loadChecklist() {
+            $('#checklistTable tbody').html('<tr><td colspan="5" class="text-center">Loading...</td></tr>');
+
+            $.get('/api/checklistapi', function (data) {
+
+                // ✅ Destroy the table *once* before reloading data
+            //    if ($.fn.DataTable.isDataTable('#checklistTable')) {
+           //         table.destroy();
+            //    }
+            if ($.fn.DataTable.isDataTable('#checklistTable')) {
+            $('#checklistTable').DataTable().destroy();
+        }
+                // ✅ Build new rows
+                let rows = data.map(item => `
+                    <tr>
+                       <td>${item.description}</td>
+                        <td>${item.chapter}</td>
+                        <td>${item.category}</td>
+                        <td>
+                        ${isSignedIn ? `
+                            <button class="btn btn-sm btn-info editBtn"
+                                data-id="${item.id}"
+                                data-desc="${item.description}"
+                                data-chapter="${item.chapterId}"
+                                data-category="${item.categoryId}">
+                                Edit
+                            </button>
+                            <button class="btn btn-sm btn-danger deleteBtn"
+                                data-id="${item.id}">
+                                Delete
+                            </button>
+                            ` : ''}
+                        </td>
+                    </tr>`).join('');
+
+                $('#checklistTable tbody').html(rows);
+
+                // ✅ Reinitialize once
+               // table = new DataTable('#checklistTable');
+                table = $('#checklistTable').DataTable({
+            dom: 'Bfrtip',
+            buttons: [
+                'copy', 'csv', 'excel', 'pdf', 'print'
+            ]
+        });
+            });
+        }
+
+
+            $('#saveBtn').click(function () {
+                let id = $('#checklistId').val();
+                let data = {
+                    id: id,
+                    description: $('#description').val(),
+                    chapterId: $('#chapterId').val(),
+                    categoryId: $('#categoryId').val()
+                };
+        if (!$('#description').val().trim()) {
+            toastr.warning('Please enter a description.');
+            return;
+        }
+
+        if (!$('#chapterId').val()) {
+            toastr.warning('Please select a chapter.');
+            return;
+        }
+
+        if (!$('#categoryId').val()) {
+            toastr.warning('Please select a category.');
+            return;
+        }
+                if (id == 0 || id === "") {
+                    $.ajax({
+                        url: '/api/checklistapi',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify(data),
+                        success: function () {
+                            clearForm();
+                            loadChecklist();
+                            toastr.success('Item created successfully.');
+                            $('#checklistModal').modal('hide');
+                        },
+                        error: function (xhr) {
+                handleAjaxError(xhr);
+            }
+                    });
+                } else {
+                    $.ajax({
+                        url: '/api/checklistapi/' + id,
+                        type: 'PUT',
+                        contentType: 'application/json',
+                        data: JSON.stringify(data),
+                        success: function () {
+                            clearForm();
+                            loadChecklist();
+                            toastr.success('Item updated successfully.');
+                            $('#checklistModal').modal('hide');
+                        },
+                        error: function (xhr) {
+                handleAjaxError(xhr);
+            }
+                    });
+                }
+            });
+
+            $(document).on('click', '.editBtn', function () {
+                $('#checklistId').val($(this).data('id'));
+                $('#description').val($(this).data('desc'));
+                $('#chapterId').val($(this).data('chapter'));
+                $('#categoryId').val($(this).data('category'));
+
+                 $('#checklistModalLabel').text('Edit Checklist');
+        var modal = new bootstrap.Modal(document.getElementById('checklistModal'));
+        modal.show();
+            });
+        $('#checklistModal').on('hidden.bs.modal', function () {
+            clearForm();
+        });
+            function clearForm() {
+                $('#checklistId').val(0);
+                $('#description').val('');
+                $('#chapterId').val('');
+                $('#categoryId').val('');
+                $('#checklistModalLabel').text('Add Checklist');
+            }
+                         function handleAjaxError(xhr) {
+            if (xhr.status === 400 && xhr.responseJSON?.errors) {
+                const errors = xhr.responseJSON.errors;
+                for (const field in errors) {
+                    toastr.error(errors[field].join('<br>'), 'Validation Error');
+                }
+            } else if (xhr.responseJSON?.message) {
+                toastr.error(xhr.responseJSON.message, 'Error');
+            } else {
+                toastr.error('Something went wrong. Please try again.', 'Error');
+            }
+        }
+
+
+
+                function renderTable(data) {
+            // Destroy DataTable before re-render
+          //  if ($.fn.DataTable.isDataTable('#checklistTable')) {
+           //     table.destroy();
+          //  }
+          if ($.fn.DataTable.isDataTable('#checklistTable')) {
+            $('#checklistTable').DataTable().destroy();
+        }
+            let rows = data.map(item => `
+                <tr>
+                   <td>${item.description}</td>
+                   <td>${item.chapter}</td>
+                   <td>${item.category}</td>
+                   <td>
+                     ${isSignedIn ? `
+                       <button class="btn btn-sm btn-info editBtn"
+                           data-id="${item.id}"
+                           data-desc="${item.description}"
+                           data-chapter="${item.chapterId}"
+                           data-category="${item.categoryId}">
+                           Edit
+                       </button>
+                       <button class="btn btn-sm btn-danger deleteBtn" data-id="${item.id}">
+                           Delete
+                       </button>
+                       ` : ''}
+                   </td>
+                </tr>`).join('');
+
+            $('#checklistTable tbody').html(rows);
+
+            // Reinitialize DataTable
+           // table = new DataTable('#checklistTable');
+            table = $('#checklistTable').DataTable({
+            dom: 'Bfrtip',
+            buttons: [
+                'copy', 'csv', 'excel', 'pdf', 'print'
+            ]
+        });
+        }
+        });
+    </script>
+}
